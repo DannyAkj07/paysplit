@@ -1,9 +1,22 @@
-from fastapi import FastAPI
+from contextlib import asynccontextmanager
+
+from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
-from app.database import engine
+from app.database import Base, engine, get_db
+from app.models import User
+from app.schemas import RegisterRequest, UserResponse
+from app.security import hash_password
 
-app = FastAPI(title="PaySplit API")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    Base.metadata.create_all(engine)
+    yield
+
+app = FastAPI(title="PaySplit API", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -16,3 +29,20 @@ def health_db():
     with engine.connect() as connection:
         connection.execute(text("SELECT 1"))
     return {"database": "ok"}
+
+
+@app.post("/auth/register", status_code=201, response_model=UserResponse)
+def register(data: RegisterRequest, db: Session = Depends(get_db)):
+    user = User(
+        first_name=data.first_name,
+        last_name=data.last_name,
+        email=data.email.lower(),
+        password_hash=hash_password(data.password),
+    )
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Email already registered")
+    return user
