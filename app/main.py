@@ -14,11 +14,21 @@ from app.ledger import protect_ledger
 from app.destinations import router as money_router
 from app.salary import router as salary_router
 from app.webhooks import router as webhook_router
+from app.kyc import router as kyc_router
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(engine)
+    with engine.begin() as conn:
+        conn.execute(text(
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS kyc_status VARCHAR(20) DEFAULT 'not_started'"))
+        conn.execute(
+            text("ALTER TABLE users ADD COLUMN IF NOT EXISTS kyc_id_type VARCHAR(10)"))
+        conn.execute(
+            text("ALTER TABLE users ADD COLUMN IF NOT EXISTS kyc_id_masked VARCHAR(20)"))
+        conn.execute(text(
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN DEFAULT FALSE"))
     protect_ledger(engine)
     yield
 
@@ -27,6 +37,7 @@ app.include_router(auth_router)
 app.include_router(money_router)
 app.include_router(salary_router)
 app.include_router(webhook_router)
+app.include_router(kyc_router)
 
 
 @app.get("/health")

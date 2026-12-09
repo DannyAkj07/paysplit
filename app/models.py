@@ -20,6 +20,10 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    kyc_status: Mapped[str] = mapped_column(String(20), default="not_started")
+    kyc_id_type: Mapped[str | None] = mapped_column(String(10), default=None)
+    kyc_id_masked: Mapped[str | None] = mapped_column(String(20), default=None)
+    is_admin: Mapped[bool] = mapped_column(default=False)
 
 
 class Account(Base):
@@ -53,6 +57,7 @@ class LedgerLine(Base):
         ForeignKey("accounts.id"), index=True
     )
     amount_kobo: Mapped[int] = mapped_column(BigInteger)
+
 
 class Wallet(Base):
     __tablename__ = "wallets"
@@ -108,6 +113,7 @@ class SplitRule(Base):
         DateTime(timezone=True), server_default=func.now()
     )
 
+
 class SalaryAccount(Base):
     __tablename__ = "salary_accounts"
 
@@ -119,3 +125,37 @@ class SalaryAccount(Base):
     account_number: Mapped[str] = mapped_column(String(20))
     account_name: Mapped[str] = mapped_column(String(100))
     bank_name: Mapped[str] = mapped_column(String(50))
+
+
+class SplitExecution(Base):
+    __tablename__ = "split_executions"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id"), index=True)
+    reference: Mapped[str] = mapped_column(String(100), unique=True)
+    trigger: Mapped[str] = mapped_column(String(20))
+    salary_kobo: Mapped[int] = mapped_column(BigInteger)
+    allocated_kobo: Mapped[int] = mapped_column(BigInteger)
+    remaining_kobo: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(String(30))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class SplitExecutionItem(Base):
+    __tablename__ = "split_execution_items"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    execution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("split_executions.id"), index=True
+    )
+    rule_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("split_rules.id"))
+    destination_type: Mapped[str] = mapped_column(String(20))
+    destination_id: Mapped[uuid.UUID]
+    requested_kobo: Mapped[int] = mapped_column(BigInteger)
+    allocated_kobo: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(String(30))
+    transfer_reference: Mapped[str | None] = mapped_column(
+        String(100), default=None)
