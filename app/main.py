@@ -9,6 +9,7 @@ from app.database import Base, engine, get_db
 from app.models import User
 from app.schemas import RegisterRequest, UserResponse
 from app.security import hash_password
+from app.auth import router as auth_router
 
 
 @asynccontextmanager
@@ -17,6 +18,7 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(title="PaySplit API", lifespan=lifespan)
+app.include_router(auth_router)
 
 
 @app.get("/health")
