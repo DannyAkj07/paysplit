@@ -107,3 +107,15 @@ class SplitRule(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+class SalaryAccount(Base):
+    __tablename__ = "salary_accounts"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id"), unique=True
+    )
+    customer_ref: Mapped[str] = mapped_column(String(50), unique=True)
+    account_number: Mapped[str] = mapped_column(String(20))
+    account_name: Mapped[str] = mapped_column(String(100))
+    bank_name: Mapped[str] = mapped_column(String(50))

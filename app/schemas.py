@@ -3,6 +3,7 @@ import uuid
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator, field_serializer
 from typing import Literal
 
+
 class RegisterRequest(BaseModel):
     first_name: str = Field(min_length=1, max_length=50)
     last_name: str = Field(min_length=1, max_length=50)
@@ -16,6 +17,7 @@ class RegisterRequest(BaseModel):
             raise ValueError("Passwords do not match")
         return self
 
+
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -23,6 +25,7 @@ class UserResponse(BaseModel):
     first_name: str
     last_name: str
     email: str
+
 
 class WalletRequest(BaseModel):
     name: str = Field(min_length=1, max_length=50)
@@ -90,3 +93,16 @@ class RuleResponse(BaseModel):
     value: int
     priority: int
     active: bool
+
+
+class SalaryAccountRequest(BaseModel):
+    phone: str = Field(pattern=r"^\+234[0-9]{10}$")
+    bvn: str = Field(pattern=r"^[0-9]{11}$")
+
+
+class SalaryAccountResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    account_number: str
+    account_name: str
+    bank_name: str
