@@ -13,6 +13,7 @@ from app.auth import router as auth_router
 from app.ledger import protect_ledger
 from app.destinations import router as money_router
 from app.salary import router as salary_router
+from app.webhooks import router as webhook_router
 
 
 @asynccontextmanager
@@ -25,6 +26,7 @@ app = FastAPI(title="PaySplit API", lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(money_router)
 app.include_router(salary_router)
+app.include_router(webhook_router)
 
 
 @app.get("/health")

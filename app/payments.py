@@ -18,3 +18,10 @@ class PaymentProvider(Protocol):
     def create_virtual_account(
         self, email, first_name, last_name, phone, bvn
     ) -> VirtualAccount: ...
+
+
+@dataclass
+class PayIn:
+    customer_ref: str
+    reference: str
+    amount_kobo: int

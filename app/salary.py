@@ -8,6 +8,7 @@ from app.models import Account, SalaryAccount, User
 from app.payments import PaymentError, PaymentProvider
 from app.monnify import MonnifyProvider
 from app.schemas import SalaryAccountRequest, SalaryAccountResponse
+from app.ledger import get_balance
 
 router = APIRouter(tags=["salary account"])
 
@@ -47,3 +48,15 @@ def create_salary_account(
     db.add(Account(code=f"salary:{user.id}"))
     db.commit()
     return account
+
+@router.get("/salary-account/balance")
+def salary_balance(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    account = db.scalar(
+        select(Account).where(Account.code == f"salary:{user.id}")
+    )
+    if account is None:
+        raise HTTPException(404, "No salary account yet")
+    return {"balance_kobo": get_balance(db, account.id)}

@@ -1,9 +1,13 @@
+import hashlib
+import hmac
+import json
+from decimal import Decimal
 import uuid
 
 import httpx
 
 from app.config import settings
-from app.payments import PaymentError, VirtualAccount
+from app.payments import PayIn, PaymentError, VirtualAccount
 
 BASE = "https://sandbox.monnify.com"
 
@@ -48,4 +52,26 @@ class MonnifyProvider:
         return VirtualAccount(
             reference, bank["accountNumber"],
             bank.get("accountName", name), bank["bankName"],
+        )
+
+    def read_payin(self, body, signature):
+        key = settings.monnify_secret_key.encode()
+        expected = hmac.new(key, body, hashlib.sha512).hexdigest()
+        if not hmac.compare_digest(expected.encode(), signature.encode()):
+            raise PaymentError("Invalid signature")
+
+        event = json.loads(body, parse_float=Decimal)
+        data = event.get("eventData", {})
+        product = data.get("product", {})
+        if (event.get("eventType") != "SUCCESSFUL_TRANSACTION"
+                or data.get("paymentStatus") != "PAID"
+                or product.get("type") != "RESERVED_ACCOUNT"
+                or data.get("currency", "NGN") != "NGN"):
+            return None
+
+        kobo = Decimal(str(data["amountPaid"])) * 100
+        if kobo <= 0 or kobo != int(kobo):
+            raise PaymentError("Invalid amount")
+        return PayIn(
+            product["reference"], data["transactionReference"], int(kobo)
         )
