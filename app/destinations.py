@@ -12,6 +12,7 @@ from app.schemas import (
     BeneficiaryRequest, BeneficiaryResponse, RuleRequest,
     RuleResponse, WalletRequest, WalletResponse,
 )
+from app.schemas import RuleUpdateRequest
 
 router = APIRouter(tags=["money setup"])
 
@@ -92,3 +93,40 @@ def create_rule(data: RuleRequest,
 def get_rules(user: User = Depends(get_current_user),
               db: Session = Depends(get_db)):
     return list_mine(db, SplitRule, user)
+
+
+@router.patch("/rules/{rule_id}", response_model=RuleResponse)
+def update_rule(
+    rule_id: uuid.UUID,
+    data: RuleUpdateRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rule = db.get(SplitRule, rule_id)
+    if rule is None or rule.user_id != user.id:
+        raise HTTPException(404, "Rule not found")
+
+    updates = data.model_dump(exclude_unset=True)
+    new_method = updates.get("method", rule.method)
+    new_value = updates.get("value", rule.value)
+    if new_method == "percentage" and new_value > 10_000:
+        raise HTTPException(422, "Percentage cannot exceed 100%")
+
+    for key, val in updates.items():
+        setattr(rule, key, val)
+    db.commit()
+    db.refresh(rule)
+    return rule
+
+
+@router.delete("/rules/{rule_id}", status_code=204)
+def delete_rule(
+    rule_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rule = db.get(SplitRule, rule_id)
+    if rule is None or rule.user_id != user.id:
+        raise HTTPException(404, "Rule not found")
+    db.delete(rule)
+    db.commit()

@@ -72,6 +72,7 @@ class RuleRequest(BaseModel):
     method: Literal["fixed", "percentage"]
     value: int = Field(gt=0, strict=True)
     priority: int = Field(ge=1, le=10)
+    active: bool = True
 
     @model_validator(mode="after")
     def check_rule(self):
@@ -106,3 +107,10 @@ class SalaryAccountResponse(BaseModel):
     account_number: str
     account_name: str
     bank_name: str
+
+class RuleUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=50)
+    method: Literal["fixed", "percentage"] | None = None
+    value: int | None = Field(default=None, gt=0, strict=True)
+    priority: int | None = Field(default=None, ge=1, le=10)
+    active: bool | None = None
