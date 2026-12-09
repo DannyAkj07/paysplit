@@ -10,11 +10,13 @@ from app.models import User
 from app.schemas import RegisterRequest, UserResponse
 from app.security import hash_password
 from app.auth import router as auth_router
+from app.ledger import protect_ledger
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(engine)
+    protect_ledger(engine)
     yield
 
 app = FastAPI(title="PaySplit API", lifespan=lifespan)
