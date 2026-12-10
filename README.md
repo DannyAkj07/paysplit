@@ -68,7 +68,7 @@ Live API docs: [https://paysplit-19tf.onrender.com/docs](https://paysplit-19tf.o
 
     uvicorn app.main:app --reload
 
-Open `[http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)` in your browser to test the endpoints.
+Open `http://127.0.0.1:8000/docs` in your browser to test the endpoints.
 
 ## Endpoints
 
