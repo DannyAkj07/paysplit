@@ -2,7 +2,8 @@
 
 PaySplit is a backend service built with FastAPI, PostgreSQL, and SQLAlchemy that routes incoming Naira salaries into savings wallets and external bank accounts based on the user defined priority rules.
 
-Live API docs: [https://paysplit-19tf.onrender.com/docs](https://paysplit-19tf.onrender.com/docs)
+**Live API docs:**  https://paysplit-19tf.onrender.com/docs  
+**Demo Video:**  https://drive.google.com/file/d/1pnVwjt-ys4a3oULizJIw7w62INJ8P0K-/view?usp=sharing
 
 ## How It Works
 
