@@ -41,6 +41,7 @@ class WalletResponse(BaseModel):
     name: str
     category: str
     target_kobo: int | None
+    balance_kobo: int = 0
 
 
 class BeneficiaryRequest(BaseModel):

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
 from app.database import get_db
+from app.ledger import get_balance
 from app.models import Account, Beneficiary, SplitRule, User, Wallet
 from app.schemas import (
     BeneficiaryRequest, BeneficiaryResponse, RuleRequest,
@@ -44,7 +45,23 @@ def create_wallet(data: WalletRequest,
 @router.get("/wallets", response_model=list[WalletResponse])
 def get_wallets(user: User = Depends(get_current_user),
                 db: Session = Depends(get_db)):
-    return list_mine(db, Wallet, user)
+    wallets = list_mine(db, Wallet, user)
+    result = []
+    for wallet in wallets:
+        acct = db.scalar(
+            select(Account).where(Account.code == f"wallet:{wallet.id}")
+        )
+        balance = get_balance(db, acct.id) if acct else 0
+        result.append(
+            WalletResponse(
+                id=wallet.id,
+                name=wallet.name,
+                category=wallet.category,
+                target_kobo=wallet.target_kobo,
+                balance_kobo=balance,
+            )
+        )
+    return result
 
 
 @router.post("/beneficiaries", status_code=201,

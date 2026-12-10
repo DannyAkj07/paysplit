@@ -7,7 +7,10 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.ledger import post_transaction
-from app.models import Account, SalaryAccount
+from app.models import (
+    Account, Beneficiary, LedgerLine, LedgerTransaction, SalaryAccount,
+    SplitExecution, SplitExecutionItem, SplitRule, User, Wallet,
+)
 from app.monnify import MonnifyProvider
 from app.payments import PaymentError
 
@@ -273,4 +276,140 @@ def run_split_now(
         "salary_kobo": execution.salary_kobo,
         "allocated_kobo": execution.allocated_kobo,
         "remaining_kobo": execution.remaining_kobo,
+    }
+
+
+@router.get("/splits/history")
+def split_history(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    executions = db.scalars(
+        select(SplitExecution)
+        .where(SplitExecution.user_id == user.id)
+        .order_by(SplitExecution.created_at.desc())
+    ).all()
+    history = []
+    for ex in executions:
+        items = db.scalars(
+            select(SplitExecutionItem).where(
+                SplitExecutionItem.execution_id == ex.id
+            )
+        ).all()
+        history.append(
+            {
+                "id": str(ex.id),
+                "reference": ex.reference,
+                "trigger": ex.trigger,
+                "salary_kobo": ex.salary_kobo,
+                "allocated_kobo": ex.allocated_kobo,
+                "remaining_kobo": ex.remaining_kobo,
+                "status": ex.status,
+                "created_at": ex.created_at,
+                "items": [
+                    {
+                        "rule_id": str(i.rule_id),
+                        "destination_type": i.destination_type,
+                        "destination_id": str(i.destination_id),
+                        "requested_kobo": i.requested_kobo,
+                        "allocated_kobo": i.allocated_kobo,
+                        "status": i.status,
+                        "transfer_reference": i.transfer_reference,
+                    }
+                    for i in items
+                ],
+            }
+        )
+    return history
+
+
+@router.get("/transactions")
+def list_transactions(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    wallet_ids = db.scalars(
+        select(Wallet.id).where(Wallet.user_id == user.id)
+    ).all()
+    codes = [f"salary:{user.id}"] + [f"wallet:{wid}" for wid in wallet_ids]
+    acct_ids = db.scalars(
+        select(Account.id).where(Account.code.in_(codes))
+    ).all()
+    if not acct_ids:
+        return []
+
+    rows = db.execute(
+        select(LedgerTransaction, LedgerLine, Account.code)
+        .join(LedgerLine, LedgerLine.transaction_id == LedgerTransaction.id)
+        .join(Account, Account.id == LedgerLine.account_id)
+        .where(LedgerLine.account_id.in_(acct_ids))
+        .order_by(LedgerTransaction.created_at.desc())
+    ).all()
+
+    return [
+        {
+            "transaction_id": str(tx.id),
+            "reference": tx.reference,
+            "description": tx.description,
+            "account_code": code,
+            "amount_kobo": line.amount_kobo,
+            "created_at": tx.created_at,
+        }
+        for tx, line, code in rows
+    ]
+
+
+@router.post("/admin/users/{user_id}/payin")
+def admin_simulate_payin(
+    user_id: uuid.UUID,
+    amount_kobo: int,
+    admin: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if not admin.is_admin:
+        raise HTTPException(403, "Admin privileges required")
+    if amount_kobo <= 0:
+        raise HTTPException(422, "Amount must be greater than zero")
+
+    target_user = db.get(User, user_id)
+    if target_user is None:
+        raise HTTPException(404, "User not found")
+
+    salary_acct = db.scalar(
+        select(Account).where(Account.code == f"salary:{target_user.id}")
+    )
+    if salary_acct is None:
+        raise HTTPException(404, "Target user has no salary account")
+
+    db.execute(
+        insert(Account)
+        .values(code="provider:monnify", allow_negative=True)
+        .on_conflict_do_nothing(index_elements=["code"])
+    )
+    provider = db.scalar(
+        select(Account).where(Account.code == "provider:monnify")
+    )
+    ref = f"admin-payin-{uuid.uuid4().hex[:12]}"
+    post_transaction(
+        db,
+        f"payin:{ref}",
+        "Admin simulated salary deposit",
+        [
+            (provider.id, -amount_kobo),
+            (salary_acct.id, amount_kobo),
+        ],
+    )
+    execution = execute_user_split(
+        db=db,
+        user=target_user,
+        salary_kobo=amount_kobo,
+        execution_ref=f"exec:{ref}",
+        trigger="automatic",
+    )
+    db.commit()
+    return {
+        "payin_reference": ref,
+        "amount_kobo": amount_kobo,
+        "split_executed": execution is not None,
+        "execution_status": execution.status if execution else None,
     }
